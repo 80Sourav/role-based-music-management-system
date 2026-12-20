@@ -1,17 +1,17 @@
-const imageKit =require("@imagekit/nodejs")
+const imageKit = require("@imagekit/nodejs")
+const { extname } = require("node:path")
 
- 
 const imageKitClient = new imageKit({
-    privateKey:process.env.IMAGEKIT_KEY    
+    privateKey: process.env.IMAGEKIT_KEY
 })
 
-async function uploadFile(file){
+async function uploadFile(file, originalName = "") {
+    const ext = extname(originalName).toLowerCase()
     const result = await imageKitClient.files.upload({
         file,
-        fileName: "music"+ Date.now() 
+        fileName: "music-" + Date.now() + ext
     })
     return result
 }
 
-
-module.exports={uploadFile}
+module.exports = { uploadFile }
