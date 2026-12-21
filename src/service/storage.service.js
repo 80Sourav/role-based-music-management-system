@@ -14,4 +14,9 @@ async function uploadFile(file, originalName = "") {
     return result
 }
 
-module.exports = { uploadFile }
+async function deleteFile(fileId) {
+    if (!fileId) return
+    await imageKitClient.files.delete(fileId)
+}
+
+module.exports = { uploadFile, deleteFile }
