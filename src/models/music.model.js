@@ -1,21 +1,53 @@
-const mongoose= require('mongoose')
+const mongoose = require('mongoose')
 
-
-const musicSchema = new mongoose.Schema({
-    uri:{
-        type:String,
-        required:true
+const musicSchema = new mongoose.Schema(
+    {
+        uri: {
+            type: String,
+            required: true
+        },
+        fileId: {
+            type: String,
+            default: null
+        },
+        title: {
+            type: String,
+            required: true,
+            trim: true
+        },
+        genre: {
+            type: String,
+            trim: true,
+            default: ''
+        },
+        description: {
+            type: String,
+            trim: true,
+            default: ''
+        },
+        duration: {
+            type: Number,
+            min: 0,
+            default: null
+        },
+        coverImage: {
+            type: String,
+            default: null
+        },
+        playCount: {
+            type: Number,
+            default: 0,
+            min: 0
+        },
+        artist: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: 'user',
+            required: true
+        }
     },
-    title:{
-        type:String,
-        required:true
-    },
-    artist:{
-        type:mongoose.Schema.Types.ObjectId,
-        ref:"user",
-        required:true
-    }
-})
-const musicModel =  mongoose.model("music",musicSchema)
+    { timestamps: true }
+)
 
-module.exports=musicModel
+const musicModel = mongoose.model('music', musicSchema)
+
+module.exports = musicModel
