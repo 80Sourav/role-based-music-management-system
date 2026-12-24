@@ -1,28 +1,53 @@
 const mongoose = require('mongoose')
 
 const userSchema = new mongoose.Schema({
-    username:{
-        type:String,
-        required:true,
-        unique:true
+    username: {
+        type: String,
+        required: true,
+        unique: true
     },
-    email:{
-        type:String,
-        required:true,
-        unique:true
+    email: {
+        type: String,
+        required: true,
+        unique: true
     },
-    password:{
-        type:String,
-        required:true,
-        select:false
+    password: {
+        type: String,
+        required: true,
+        select: false
     },
-    role:{
-        type:String,
-        enum:['user','artist'],
-        default:'user'
-    }
+    role: {
+        type: String,
+        enum: ['user', 'artist'],
+        default: 'user'
+    },
+    likedTracks: [
+        {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: 'music'
+        }
+    ],
+    following: [
+        {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: 'user'
+        }
+    ],
+    recentlyPlayed: [
+        {
+            track: {
+                type: mongoose.Schema.Types.ObjectId,
+                ref: 'music',
+                required: true
+            },
+            playedAt: {
+                type: Date,
+                default: Date.now
+            }
+        }
+    ]
 })
 
-const userModel = mongoose.model("user",userSchema)
+const userModel = mongoose.model('user', userSchema)
 
-module.exports= userModel
+module.exports = userModel
