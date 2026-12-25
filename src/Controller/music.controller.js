@@ -1,6 +1,8 @@
 const mongoose = require('mongoose')
 const musicModel = require('../models/music.model')
 const userModel = require('../models/user.model')
+const playlistModel = require('../models/playlist.model')
+const albumModel = require('../models/album.model')
 const { uploadFile, deleteFile } = require('../service/storage.service')
 
 function escapeRegex(value) {
@@ -242,7 +244,15 @@ async function deleteMusic(req, res, next) {
         }
 
         await deleteFile(music.fileId)
-        await music.deleteOne()
+        await Promise.all([
+            playlistModel.updateMany({ tracks: music._id }, { $pull: { tracks: music._id } }),
+            albumModel.updateMany({ tracks: music._id }, { $pull: { tracks: music._id } }),
+            userModel.updateMany(
+                { $or: [{ likedTracks: music._id }, { 'recentlyPlayed.track': music._id }] },
+                { $pull: { likedTracks: music._id, recentlyPlayed: { track: music._id } } }
+            ),
+            music.deleteOne()
+        ])
 
         return res.status(200).json({ message: 'Music deleted successfully' })
     } catch (err) {
