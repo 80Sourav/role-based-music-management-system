@@ -6,6 +6,7 @@ const artistRoutes = require('./Routes/artist.route')
 const playlistRoutes = require('./Routes/playlist.route')
 const albumRoutes = require('./Routes/album.route')
 const userRoutes = require('./Routes/user.route')
+const adminRoutes = require('./Routes/admin.route')
 const app = express()
 
 app.use(express.json())
@@ -17,6 +18,7 @@ app.use("/api/artists", artistRoutes)
 app.use("/api/playlists", playlistRoutes)
 app.use("/api/albums", albumRoutes)
 app.use("/api/users", userRoutes)
+app.use("/api/admin", adminRoutes)
 
 app.use((err, req, res, next) => {
     console.error(err)
