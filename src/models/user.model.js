@@ -18,8 +18,33 @@ const userSchema = new mongoose.Schema({
     },
     role: {
         type: String,
-        enum: ['user', 'artist'],
+        enum: ['user', 'artist', 'admin'],
         default: 'user'
+    },
+    artistStatus: {
+        type: String,
+        enum: ['none', 'pending', 'approved', 'rejected'],
+        default: 'none'
+    },
+    refreshTokenHash: {
+        type: String,
+        default: null,
+        select: false
+    },
+    refreshTokenExpiresAt: {
+        type: Date,
+        default: null,
+        select: false
+    },
+    passwordResetTokenHash: {
+        type: String,
+        default: null,
+        select: false
+    },
+    passwordResetExpiresAt: {
+        type: Date,
+        default: null,
+        select: false
     },
     likedTracks: [
         {
