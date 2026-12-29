@@ -1,13 +1,15 @@
 # Role-Based Music Management System
 
-A backend API for user authentication and music uploads, built with **Node.js, Express, MongoDB, and ImageKit**. The application uses JWT authentication stored in an HTTP cookie and separates regular-user and artist permissions.
+Orbit is a React music player backed by Express, MongoDB, and ImageKit. Listeners can browse tracks and build playlists, artists can publish music, and admins can review artist requests.
 
 ## Features
 
 - Register, log in, and log out.
 - Hash passwords with bcrypt.
 - Authenticate requests using JWT cookies.
-- Enforce role-based access for users and artists.
+- Search, play and like tracks, follow artists, and revisit listening history.
+- Manage public and private playlists, artist uploads, and albums.
+- Review artist requests and moderate tracks as an admin.
 - Upload MP3 and WAV audio files to ImageKit.
 - Validate audio type and reject empty files or files larger than 10 MB.
 - Store music metadata in MongoDB and associate each track with its artist.
@@ -17,6 +19,7 @@ A backend API for user authentication and music uploads, built with **Node.js, E
 
 | Technology | Purpose |
 | --- | --- |
+| React, Vite, and Axios | Browser UI and API calls |
 | Node.js and Express 5 | Backend runtime and API |
 | MongoDB and Mongoose | Data storage and models |
 | JSON Web Token | Authentication |
@@ -27,32 +30,18 @@ A backend API for user authentication and music uploads, built with **Node.js, E
 
 ## Project Structure
 
-```text
-.
-├── server.js
-├── src/
-│   ├── Controller/
-│   │   ├── auth.controller.js
-│   │   └── music.controller.js
-│   ├── Middleware/
-│   │   ├── auth.middleware.js
-│   │   └── musicUpload.js
-│   ├── Routes/
-│   │   ├── auth.route.js
-│   │   └── music.route.js
-│   ├── db/
-│   │   └── db.js
-│   ├── models/
-│   │   ├── music.model.js
-│   │   └── user.model.js
-│   ├── service/
-│   │   └── storage.service.js
-│   └── app.js
-└── test/
-    └── musicUpload.test.js
-```
+| Path | Purpose |
+| --- | --- |
+| `frontend/src/` | Orbit's React components, audio player, styles, and Axios client |
+| `server.js` and `src/app.js` | Start Express and register API routes |
+| `src/Routes/` and `src/Controller/` | Handle API requests |
+| `src/Middleware/` | Check permissions and validate uploads |
+| `src/models/`, `src/db/` and `src/service/` | Manage MongoDB data and ImageKit files |
+| `test/` | Run upload validation tests |
 
 ## Getting Started
+
+Use Node.js 24 and npm to run the API and frontend in two terminals.
 
 ### 1. Clone the repository
 
@@ -61,15 +50,15 @@ git clone https://github.com/80Sourav/role-based-music-management-system.git
 cd role-based-music-management-system
 ```
 
-### 2. Install dependencies
+### 2. Install backend dependencies
 
 ```bash
-npm install
+npm ci
 ```
 
 ### 3. Configure environment variables
 
-Create a `.env` file in the project root:
+Create a `.env` file in the project root. Keep all three values on the server.
 
 ```env
 MONGO_URI=your_mongodb_connection_string
@@ -87,15 +76,31 @@ node server.js
 
 The API runs at `http://localhost:3000`.
 
+### 5. Start Orbit
+
+Leave the API running. From the repository root in a second terminal, run
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+Open the local URL shown by Vite. The dev server forwards `/api` to Express on port 3000. Register an account or sign in with your username or email.
+
+An empty database starts with no tracks. Request artist access during registration or from the account menu. An existing admin can approve the request on the **Admin** page. Refresh the artist's page after approval, then use **Upload** to add an MP3 or WAV file.
+
+To check the production build, run `npm run build` and `npm run preview` in `frontend/`. When hosting the built app, serve `frontend/dist/` over HTTPS and route `/api` to Express on the same origin.
+
 ## API Reference
 
-All endpoints are relative to `http://localhost:3000`. Authentication uses the `token` cookie set during registration or login. Keep that cookie and send it with requests to protected endpoints.
+All endpoints are relative to `http://localhost:3000`. The server sets HttpOnly access and refresh cookies. The Axios client sends both cookies and refreshes expired sessions.
 
 ### Authentication — `/api/auth`
 
 | Method | Endpoint | Description |
 | --- | --- | --- |
-| POST | `/register` | Register a user. Accepts `username`, `email`, and `password`; `role` is optional and defaults to `user`. |
+| POST | `/register` | Register a user. Accepts `username`, `email`, and `password`. Set `requestArtist` to `true` to request artist access. |
 | POST | `/login` | Log in using `username` or `email`, and `password`. |
 | POST | `/logout` | Clear the authentication cookie. |
 
@@ -109,16 +114,16 @@ Example registration body:
 }
 ```
 
-To register an artist, include `"role": "artist"`. Supported roles are `user` and `artist`.
+New accounts start with the `user` role. An approved artist request changes that role to `artist`.
 
 ### Music — `/api/music`
 
 | Method | Endpoint | Access | Description |
 | --- | --- | --- | --- |
-| GET | `/` | Logged-in user or artist | Fetch up to five music records, including artist details. |
-| POST | `/upload` | Artist only | Upload a track and save its metadata. |
+| GET | `/` | Signed-in users | Fetch a page of tracks, including artist details. |
+| POST | `/upload` | Artist or admin | Upload a track and save its metadata. |
 
-For `POST /api/music/upload`, send a `multipart/form-data` request with:
+For `POST /api/music/upload`, send both fields in a `multipart/form-data` request.
 
 - `title` — the track title.
 - `music` — one MP3 or WAV audio file (maximum 10 MB).
@@ -126,6 +131,8 @@ For `POST /api/music/upload`, send a `multipart/form-data` request with:
 The upload middleware checks the file extension, MIME type, and audio header before accepting the file.
 
 ## Run Tests
+
+Run the backend tests from the repository root.
 
 ```bash
 npm test
