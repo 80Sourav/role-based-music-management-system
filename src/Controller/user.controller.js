@@ -39,7 +39,7 @@ async function toggleLikeTrack(req, res, next) {
                 musicModel.findByIdAndUpdate(
                     track._id,
                     [{ $set: { likesCount: { $max: [0, { $subtract: ['$likesCount', 1] }] } } }],
-                    { new: true }
+                    { new: true, updatePipeline: true }
                 )
             ])
             return res.status(200).json({
