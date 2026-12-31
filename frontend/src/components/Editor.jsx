@@ -65,6 +65,48 @@ function DeleteButton({ busy }) {
     }}>{busy ? 'Deleting…' : confirm ? 'Press again to confirm' : 'Hold to delete'}</button>
 }
 
+function CoverFields({ item }) {
+  const [url, setUrl] = useState(item?.coverImage || '')
+  const [preview, setPreview] = useState('')
+  const [problem, setProblem] = useState('')
+
+  useEffect(() => () => {
+    if (preview) URL.revokeObjectURL(preview)
+  }, [preview])
+
+  function choose(input) {
+    const file = input.files[0]
+    setPreview('')
+    setProblem('')
+    if (!file) return
+    if (!file.size || file.size > 5 * 1024 * 1024 || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setProblem('Choose a non-empty JPEG, PNG or WebP up to 5 MB.')
+      input.value = ''
+      return
+    }
+    setPreview(URL.createObjectURL(file))
+  }
+
+  return <div className="coverFields">
+    <label>Cover art · JPEG, PNG or WebP up to 5 MB
+      <input id="coverFile" type="file" name="cover" accept="image/jpeg,image/png,image/webp"
+        onChange={event => choose(event.target)} />
+    </label>
+    {problem && <p role="alert">{problem}</p>}
+    {!preview && <label>Cover image URL<input name="coverImage" type="url" pattern="https?://.+"
+      placeholder="https://" value={url} onChange={event => setUrl(event.target.value)} /></label>}
+    {(preview || url) && <div className="tools">
+      <Cover track={{ coverImage: preview || url }} />
+      <button type="button" onClick={() => {
+        if (preview) {
+          document.getElementById('coverFile').value = ''
+          setPreview('')
+        } else setUrl('')
+      }}>{preview ? 'Cancel upload' : 'Remove cover'}</button>
+    </div>}
+  </div>
+}
+
 function TrackFields({ item, upload }) {
   const [duration, setDuration] = useState(item?.duration ?? '')
   function readDuration(file) {
@@ -125,8 +167,14 @@ export default function Editor({ dialog, music }) {
     event.preventDefault()
     if (busy) return
     const form = new FormData(event.target)
+    if (!form.get('cover')?.size) form.delete('cover')
     const values = Object.fromEntries(form)
+    const uploadOptions = {
+      timeout: 120000,
+      onUploadProgress: event => setProgress(Math.round((event.progress || 0) * 100)),
+    }
     setError('')
+    setProgress(0)
     setBusy(true)
     try {
       if (type === 'Filter by genre') {
@@ -142,10 +190,7 @@ export default function Editor({ dialog, music }) {
         if (!values.music.size || values.music.size > 10 * 1024 * 1024) {
           throw new Error('Choose a non-empty MP3 or WAV up to 10 MB.')
         }
-        await api.post('/music/upload', form, {
-          timeout: 120000,
-          onUploadProgress: event => setProgress(Math.round((event.progress || 0) * 100)),
-        })
+        await api.post('/music/upload', form, uploadOptions)
         go('My tracks')
       } else if (deleting) {
         const target = track && user.role === 'admin' ? '/admin/tracks' : path
@@ -159,9 +204,14 @@ export default function Editor({ dialog, music }) {
         await api.delete(path + '/' + collection._id + '/tracks/' + item._id)
       } else {
         if (playlist) values.isPublic = !!values.isPublic
-        if (album && !values.releaseDate) delete values.releaseDate
+        if (album && !values.releaseDate) {
+          delete values.releaseDate
+          form.delete('releaseDate')
+        }
+        const body = values.cover ? form : values
+        const options = values.cover ? uploadOptions : undefined
         if (creating) {
-          const { data } = await api.post(path, values)
+          const { data } = await api.post(path, body, options)
           const collection = data.album || data.playlist
           if (item) {
             try {
@@ -174,9 +224,9 @@ export default function Editor({ dialog, music }) {
           }
           go(album ? 'Album' : 'Playlist', collection)
         } else {
-          const { data } = await api.patch(path + '/' + item._id, values)
+          const { data } = await api.patch(path + '/' + item._id, body, options)
           if (track) {
-            music.player.update({ ...data.music, artist: item.artist })
+            music.updateTrack({ ...data.music, artist: item.artist })
           }
         }
       }
@@ -228,8 +278,7 @@ export default function Editor({ dialog, music }) {
         <label>Description<textarea name="description" rows="2" defaultValue={initial?.description} /></label>
         {playlist ? <label className="check"><input type="checkbox" name="isPublic"
           defaultChecked={initial?.isPublic ?? true} />Public playlist</label> :
-          <label>Cover image URL<input name="coverImage" type="url" pattern="https?://.+" placeholder="https://"
-            defaultValue={initial?.coverImage?.startsWith('http') ? initial.coverImage : ''} /></label>}
+          <CoverFields item={initial} />}
       </>}
       {error && <p role="alert">{error}</p>}
       {!deleting && !adding && type !== 'Track details' &&

@@ -3,6 +3,7 @@ const userModel = require('../models/user.model')
 const musicModel = require('../models/music.model')
 const playlistModel = require('../models/playlist.model')
 const albumModel = require('../models/album.model')
+const { discardFile } = require('../service/cover.service')
 const { deleteFile } = require('../service/storage.service')
 
 function parsePagination(query) {
@@ -101,7 +102,7 @@ async function deleteTrackAsAdmin(req, res, next) {
             return res.status(400).json({ message: 'Invalid music ID' })
         }
 
-        const music = await musicModel.findById(id)
+        const music = await musicModel.findById(id).select('+coverFileId')
         if (!music) {
             return res.status(404).json({ message: 'Music not found' })
         }
@@ -116,6 +117,7 @@ async function deleteTrackAsAdmin(req, res, next) {
             ),
             music.deleteOne()
         ])
+        await discardFile(music.coverFileId)
 
         return res.status(200).json({ message: 'Music deleted by admin' })
     } catch (err) {

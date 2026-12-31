@@ -4,6 +4,7 @@ const userModel = require('../models/user.model')
 const playlistModel = require('../models/playlist.model')
 const albumModel = require('../models/album.model')
 const { uploadFile, deleteFile } = require('../service/storage.service')
+const { saveWithCover, discardFile } = require('../service/cover.service')
 
 function escapeRegex(value) {
     return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -53,22 +54,25 @@ async function createMusic(req, res, next) {
 
         const genre = typeof req.body.genre === 'string' ? req.body.genre.trim() : ''
         const description = typeof req.body.description === 'string' ? req.body.description.trim() : ''
-        const coverImage = typeof req.body.coverImage === 'string' && req.body.coverImage.trim()
-            ? req.body.coverImage.trim()
-            : null
 
         const file = req.file
-        const result = await uploadFile(file.buffer.toString('base64'), file.originalname)
-        const music = await musicModel.create({
-            uri: result.url,
-            fileId: result.fileId || null,
+        const music = new musicModel({
             title,
             genre,
             description,
             duration: durationResult.provided ? durationResult.value : null,
-            coverImage,
             artist: req.user.id
         })
+
+        const result = await uploadFile(file.buffer.toString('base64'), file.originalname)
+        music.uri = result.url
+        music.fileId = result.fileId || null
+        try {
+            await saveWithCover(music, req)
+        } catch (error) {
+            await discardFile(music.fileId)
+            throw error
+        }
 
         return res.status(201).json({
             message: 'Music created successfully',
@@ -149,6 +153,23 @@ async function getMyTracks(req, res, next) {
     }
 }
 
+// Rehydrate saved queues from current catalog data, omitting deleted tracks.
+async function getQueueTracks(req, res, next) {
+    try {
+        const ids = req.body?.ids
+        if (!Array.isArray(ids) || ids.length > 100 ||
+            ids.some(id => typeof id !== 'string' || !mongoose.isValidObjectId(id))) {
+            return res.status(400).json({ message: 'Send up to 100 track IDs.' })
+        }
+        const musics = await musicModel.find({ _id: { $in: ids } })
+            .select('title artist uri duration coverImage')
+            .populate('artist', 'username role')
+        return res.json({ musics })
+    } catch (err) {
+        return next(err)
+    }
+}
+
 async function getMusicById(req, res, next) {
     try {
         const { id } = req.params
@@ -177,7 +198,7 @@ async function updateMusic(req, res, next) {
             return res.status(400).json({ message: 'Invalid music ID' })
         }
 
-        const music = await musicModel.findById(id)
+        const music = await musicModel.findById(id).select('+coverFileId')
         if (!music) {
             return res.status(404).json({ message: 'Music not found' })
         }
@@ -202,12 +223,6 @@ async function updateMusic(req, res, next) {
             music.description = typeof req.body.description === 'string' ? req.body.description.trim() : ''
         }
 
-        if (req.body.coverImage !== undefined) {
-            music.coverImage = typeof req.body.coverImage === 'string' && req.body.coverImage.trim()
-                ? req.body.coverImage.trim()
-                : null
-        }
-
         const durationResult = parseDuration(req.body.duration)
         if (durationResult.error) {
             return res.status(400).json({ message: durationResult.error })
@@ -216,7 +231,7 @@ async function updateMusic(req, res, next) {
             music.duration = durationResult.value
         }
 
-        await music.save()
+        await saveWithCover(music, req)
 
         return res.status(200).json({
             message: 'Music updated successfully',
@@ -234,7 +249,7 @@ async function deleteMusic(req, res, next) {
             return res.status(400).json({ message: 'Invalid music ID' })
         }
 
-        const music = await musicModel.findById(id)
+        const music = await musicModel.findById(id).select('+coverFileId')
         if (!music) {
             return res.status(404).json({ message: 'Music not found' })
         }
@@ -253,6 +268,7 @@ async function deleteMusic(req, res, next) {
             ),
             music.deleteOne()
         ])
+        await discardFile(music.coverFileId)
 
         return res.status(200).json({ message: 'Music deleted successfully' })
     } catch (err) {
@@ -305,6 +321,7 @@ module.exports = {
     getAllMusic,
     getMyTracks,
     getMusicById,
+    getQueueTracks,
     updateMusic,
     deleteMusic,
     getArtistById

@@ -1,6 +1,7 @@
 const mongoose = require('mongoose')
 const albumModel = require('../models/album.model')
 const musicModel = require('../models/music.model')
+const { saveWithCover, discardFile } = require('../service/cover.service')
 
 function parsePagination(query) {
     const rawPage = Number.parseInt(query.page, 10)
@@ -18,9 +19,6 @@ async function createAlbum(req, res, next) {
         }
 
         const description = typeof req.body.description === 'string' ? req.body.description.trim() : ''
-        const coverImage = typeof req.body.coverImage === 'string' && req.body.coverImage.trim()
-            ? req.body.coverImage.trim()
-            : null
 
         let releaseDate = undefined
         if (req.body.releaseDate !== undefined) {
@@ -31,13 +29,14 @@ async function createAlbum(req, res, next) {
             releaseDate = parsed
         }
 
-        const album = await albumModel.create({
+        const album = new albumModel({
             title,
             description,
-            coverImage,
             ...(releaseDate ? { releaseDate } : {}),
             artist: req.user.id
         })
+
+        await saveWithCover(album, req)
 
         return res.status(201).json({
             message: 'Album created successfully',
@@ -120,7 +119,7 @@ async function updateAlbum(req, res, next) {
             return res.status(400).json({ message: 'Invalid album ID' })
         }
 
-        const album = await albumModel.findById(id)
+        const album = await albumModel.findById(id).select('+coverFileId')
         if (!album) {
             return res.status(404).json({ message: 'Album not found' })
         }
@@ -141,12 +140,6 @@ async function updateAlbum(req, res, next) {
             album.description = typeof req.body.description === 'string' ? req.body.description.trim() : ''
         }
 
-        if (req.body.coverImage !== undefined) {
-            album.coverImage = typeof req.body.coverImage === 'string' && req.body.coverImage.trim()
-                ? req.body.coverImage.trim()
-                : null
-        }
-
         if (req.body.releaseDate !== undefined) {
             const parsed = new Date(req.body.releaseDate)
             if (Number.isNaN(parsed.getTime())) {
@@ -155,7 +148,7 @@ async function updateAlbum(req, res, next) {
             album.releaseDate = parsed
         }
 
-        await album.save()
+        await saveWithCover(album, req)
 
         return res.status(200).json({
             message: 'Album updated successfully',
@@ -173,7 +166,7 @@ async function deleteAlbum(req, res, next) {
             return res.status(400).json({ message: 'Invalid album ID' })
         }
 
-        const album = await albumModel.findById(id)
+        const album = await albumModel.findById(id).select('+coverFileId')
         if (!album) {
             return res.status(404).json({ message: 'Album not found' })
         }
@@ -186,6 +179,7 @@ async function deleteAlbum(req, res, next) {
             musicModel.updateMany({ album: album._id }, { $set: { album: null } }),
             album.deleteOne()
         ])
+        await discardFile(album.coverFileId)
 
         return res.status(200).json({ message: 'Album deleted successfully' })
     } catch (err) {

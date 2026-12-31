@@ -35,6 +35,8 @@ function TrackRow({ music, track, index }) {
       {expanded && <>
         <button aria-label="Close options" className="veil" onClick={() => setExpanded(false)} />
         <div className={below ? "popover below" : "popover"} onKeyDown={e => { if (e.key === 'Escape') setExpanded(false) }}>
+          <button onClick={() => { setExpanded(false); player.enqueue(track, true) }}>Play next</button>
+          <button onClick={() => { setExpanded(false); player.enqueue(track, false) }}>Add to queue</button>
           {action('Track details')}
           {artistLink && <button onClick={() => { setExpanded(false); go('Artist', track.artist) }}>View artist</button>}
           {action('Add to playlist')}
@@ -104,6 +106,7 @@ export default function Browse({ music }) {
     {(collection || artist) && <button className="back" onClick={() => go(artist ? 'Discover' : page + 's')}>
       <Icon name="left" size={15} />{artist ? 'Discover' : page + 's'}</button>}
     <div className="sectionHead">
+      {album?.coverImage && <Cover track={album} />}
       <h2>{heading}</h2>
       <div className="tools">
         {page === 'Discover' && <>

@@ -8,12 +8,23 @@ Orbit is a React music player backed by Express, MongoDB, and ImageKit. Listener
 - Hash passwords with bcrypt.
 - Authenticate requests using JWT cookies.
 - Search, play and like tracks, follow artists, and revisit listening history.
+- Manage the play queue, crossfade between tracks and set a sleep timer.
+- Restore the previous queue and position on the same browser.
+- Upload track and album artwork, or use an existing image URL.
 - Manage public and private playlists, artist uploads, and albums.
 - Review artist requests and moderate tracks as an admin.
 - Upload MP3 and WAV audio files to ImageKit.
 - Validate audio type and reject empty files or files larger than 10 MB.
 - Store music metadata in MongoDB and associate each track with its artist.
 - Fetch a list of available tracks with artist information.
+
+## Player controls
+
+Open a song’s **⋯** menu to choose **Play next** or **Add to queue**. If the song is already upcoming, Orbit moves it to the requested position. Open the queue icon on the right of the player to reorder, play, remove or clear upcoming tracks. Clearing the queue leaves the current song playing.
+
+- **Crossfade** overlaps songs for up to 7 seconds by default. Set the slider from 0 (off) to 12 seconds. Orbit keeps the original speed, shortens fades for short songs and falls back to normal playback if the browser cannot mix audio.
+- **Resume** restores the queue and playback position paused. Press Play to continue. Orbit stores track IDs, position and the crossfade setting per account in this browser. Deleted tracks are skipped during restore.
+- **Sleep timer** pauses playback after 5, 10, 15, 30, 45 or 60 minutes. Choose **End of track** to stop before the next song, even with repeat enabled. Choose **Off** to cancel. Timers apply to the current session.
 
 ## Tech Stack
 
@@ -25,8 +36,9 @@ Orbit is a React music player backed by Express, MongoDB, and ImageKit. Listener
 | JSON Web Token | Authentication |
 | bcryptjs | Password hashing |
 | Multer | Multipart file handling and validation |
-| ImageKit | Audio file storage |
-| Node.js test runner | Upload middleware tests |
+| ImageKit | Audio and cover storage |
+| Sharp | Cover decoding, resizing and WebP conversion |
+| Node.js test runner | Upload and player tests |
 
 ## Project Structure
 
@@ -121,6 +133,7 @@ New accounts start with the `user` role. An approved artist request changes that
 | Method | Endpoint | Access | Description |
 | --- | --- | --- | --- |
 | GET | `/` | Signed-in users | Fetch a page of tracks, including artist details. |
+| POST | `/queue` | Signed-in users | Look up up to 100 track IDs in `ids` to restore a queue. |
 | POST | `/upload` | Artist or admin | Upload a track and save its metadata. |
 
 For `POST /api/music/upload`, send both fields in a `multipart/form-data` request.
@@ -130,6 +143,12 @@ For `POST /api/music/upload`, send both fields in a `multipart/form-data` reques
 
 The upload middleware checks the file extension, MIME type, and audio header before accepting the file.
 
+### Cover images
+
+Artists can include one optional `cover` file with a track or album. Use multipart form data on `POST /api/music/upload`, `PATCH /api/music/:id`, `POST /api/albums` or `PATCH /api/albums/:id`. The existing ownership checks apply. JSON edits and the `coverImage` URL field remain supported. An uploaded file takes precedence over a URL. Send an empty `coverImage` to remove artwork.
+
+Orbit accepts JPEG, PNG and WebP files up to 5 MiB and 25 megapixels. The server converts them to WebP with a maximum edge of 1200 pixels, then stores them using the existing ImageKit configuration.
+
 ## Run Tests
 
 Run the backend tests from the repository root.
@@ -138,7 +157,7 @@ Run the backend tests from the repository root.
 npm test
 ```
 
-The current automated tests cover music-upload validation, including supported formats, file size limits, missing files, and invalid uploads.
+Tests cover audio and image validation, storage cleanup, queue edits, shuffle, crossfade, sleep timers and session restoration. They run without a live database or ImageKit account.
 
 ## Author
 
