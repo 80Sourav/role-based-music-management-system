@@ -2,8 +2,8 @@ const { before, after, test } = require('node:test')
 const assert = require('node:assert/strict')
 const express = require('express')
 const sharp = require('sharp')
-const { uploadCover } = require('../src/Middleware/coverUpload')
-const uploadMusic = require('../src/Middleware/musicUpload')
+const { uploadCover } = require('../middleware/coverUpload')
+const uploadMusic = require('../middleware/musicUpload')
 
 let server, url, png
 before(async () => {
@@ -58,8 +58,8 @@ test('reject malformed, mislabeled, empty, duplicate and oversized covers', asyn
 
 test('clean up replaced and failed uploads, keeping the original until save succeeds', async t => {
     process.env.IMAGEKIT_KEY = 'local-test'
-    const storage = require('../src/service/storage.service')
-    const { saveWithCover } = require('../src/service/cover.service')
+    const storage = require('../services/storage.service')
+    const { saveWithCover } = require('../services/cover.service')
     const removed = []
     t.mock.method(storage, 'uploadFile', async () => ({ url: 'https://test/new', fileId: 'new' }))
     t.mock.method(storage, 'deleteFile', async id => removed.push(id))

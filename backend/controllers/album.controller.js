@@ -1,7 +1,7 @@
 const mongoose = require('mongoose')
 const albumModel = require('../models/album.model')
 const musicModel = require('../models/music.model')
-const { saveWithCover, discardFile } = require('../service/cover.service')
+const { saveWithCover, discardFile } = require('../services/cover.service')
 
 function parsePagination(query) {
     const rawPage = Number.parseInt(query.page, 10)

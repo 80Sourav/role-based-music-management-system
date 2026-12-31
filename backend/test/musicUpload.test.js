@@ -1,7 +1,7 @@
 const { before, after, test } = require('node:test')
 const assert = require('node:assert/strict')
 const express = require('express')
-const uploadMusic = require('../src/Middleware/musicUpload')
+const uploadMusic = require('../middleware/musicUpload')
 
 let server, url
 before(async () => {

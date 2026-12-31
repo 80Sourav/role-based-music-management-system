@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createPlayback } from '../frontend/src/player/playback.js'
-import { restoreQueue } from '../frontend/src/player/session.js'
+import { createPlayback } from '../src/player/playback.js'
+import { restoreQueue } from '../src/player/session.js'
 
 const tracks = ['A', 'B', 'C', 'D'].map(id => ({ _id: id, uri: id, title: id }))
 const [a, b, c, d] = tracks

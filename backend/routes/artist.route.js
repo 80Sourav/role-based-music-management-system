@@ -1,7 +1,7 @@
 const express = require('express')
-const musicController = require('../Controller/music.controller')
-const userController = require('../Controller/user.controller')
-const authMiddleware = require('../Middleware/auth.middleware')
+const musicController = require('../controllers/music.controller')
+const userController = require('../controllers/user.controller')
+const authMiddleware = require('../middleware/auth.middleware')
 
 const router = express.Router()
 

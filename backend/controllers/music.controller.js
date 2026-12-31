@@ -3,8 +3,8 @@ const musicModel = require('../models/music.model')
 const userModel = require('../models/user.model')
 const playlistModel = require('../models/playlist.model')
 const albumModel = require('../models/album.model')
-const { uploadFile, deleteFile } = require('../service/storage.service')
-const { saveWithCover, discardFile } = require('../service/cover.service')
+const { uploadFile, deleteFile } = require('../services/storage.service')
+const { saveWithCover, discardFile } = require('../services/cover.service')
 
 function escapeRegex(value) {
     return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')

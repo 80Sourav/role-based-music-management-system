@@ -3,8 +3,8 @@ const userModel = require('../models/user.model')
 const musicModel = require('../models/music.model')
 const playlistModel = require('../models/playlist.model')
 const albumModel = require('../models/album.model')
-const { discardFile } = require('../service/cover.service')
-const { deleteFile } = require('../service/storage.service')
+const { discardFile } = require('../services/cover.service')
+const { deleteFile } = require('../services/storage.service')
 
 function parsePagination(query) {
     const rawPage = Number.parseInt(query.page, 10)

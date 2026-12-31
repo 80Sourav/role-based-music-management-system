@@ -1,7 +1,7 @@
 const express = require('express')
-const albumController = require('../Controller/album.controller')
-const authMiddleware = require('../Middleware/auth.middleware')
-const { uploadCover } = require('../Middleware/coverUpload')
+const albumController = require('../controllers/album.controller')
+const authMiddleware = require('../middleware/auth.middleware')
+const { uploadCover } = require('../middleware/coverUpload')
 
 const router = express.Router()
 
