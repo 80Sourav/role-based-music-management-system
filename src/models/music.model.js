@@ -30,6 +30,7 @@ const musicSchema = new mongoose.Schema(
             min: 0,
             default: null
         },
+        coverFileId: { type: String, default: null, select: false },
         coverImage: {
             type: String,
             default: null

@@ -12,6 +12,7 @@ const albumSchema = new mongoose.Schema(
             trim: true,
             default: ''
         },
+        coverFileId: { type: String, default: null, select: false },
         coverImage: {
             type: String,
             default: null
