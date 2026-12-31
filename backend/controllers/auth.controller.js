@@ -1,35 +1,23 @@
-const crypto = require('node:crypto')
-const jwt = require('jsonwebtoken')
 const bcrypt = require('bcryptjs')
 const userModel = require('../models/user.model')
+const {
+    hashToken, validToken, readAccessToken, issueSession, clearCookies, revokedSession
+} = require('../services/session.service')
+const { clearReset, hashResetToken } = require('../services/reset.service')
 
-const ACCESS_TOKEN_MAX_AGE = 15 * 60 * 1000
-const REFRESH_TOKEN_MAX_AGE = 7 * 24 * 60 * 60 * 1000
-const RESET_TOKEN_MAX_AGE = 60 * 60 * 1000
+const passwordRule = 'Use at least 8 characters and at most 72 bytes for your password.'
 
-const BASE_COOKIE_OPTIONS = {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: process.env.NODE_ENV === 'production'
+function validNewPassword(value) {
+    return typeof value === 'string' && value.trim().length > 0 &&
+        [...value].length >= 8 && !bcrypt.truncates(value)
 }
 
-const ACCESS_COOKIE_OPTIONS = { ...BASE_COOKIE_OPTIONS, maxAge: ACCESS_TOKEN_MAX_AGE }
-const REFRESH_COOKIE_OPTIONS = { ...BASE_COOKIE_OPTIONS, maxAge: REFRESH_TOKEN_MAX_AGE }
-
-function hashToken(token) {
-    return crypto.createHash('sha256').update(token).digest('hex')
+function text(value) {
+    return typeof value === 'string' ? value.trim() : ''
 }
 
-function generateOpaqueToken() {
-    return crypto.randomBytes(32).toString('hex')
-}
-
-function signAccessToken(user) {
-    return jwt.sign(
-        { id: user._id, role: user.role },
-        process.env.JWT_SECRET,
-        { expiresIn: '15m' }
-    )
+function validEmail(value) {
+    return value.length <= 254 && /^[^\s@]+@[^\s@]+$/.test(value)
 }
 
 function serializeUser(user) {
@@ -42,313 +30,154 @@ function serializeUser(user) {
     }
 }
 
-async function issueSessionCookies(res, user) {
-    const accessToken = signAccessToken(user)
-    const refreshToken = generateOpaqueToken()
+async function registerUser(req, res) {
+    const username = text(req.body.username)
+    const email = text(req.body.email)
+    const { password, requestArtist } = req.body
+    if (!username || username.length > 64 || !validEmail(email)) {
+        return res.status(400).json({ message: 'Enter a username (up to 64 characters) and a valid email.' })
+    }
+    if (!validNewPassword(password)) return res.status(400).json({ message: passwordRule })
 
-    user.refreshTokenHash = hashToken(refreshToken)
-    user.refreshTokenExpiresAt = new Date(Date.now() + REFRESH_TOKEN_MAX_AGE)
-    await user.save()
-
-    res.cookie('token', accessToken, ACCESS_COOKIE_OPTIONS)
-    res.cookie('refreshToken', refreshToken, REFRESH_COOKIE_OPTIONS)
+    const account = await userModel.create({
+        username,
+        email,
+        password: await bcrypt.hash(password, 10),
+        role: 'user',
+        artistStatus: requestArtist === true ? 'pending' : 'none'
+    })
+    const user = await issueSession(res, { _id: account._id, password: account.password })
+    if (!user) return res.status(401).json({ message: 'Please sign in again' })
+    return res.status(201).json({ message: 'User created successfully', user: serializeUser(user) })
 }
 
-async function registerUser(req, res, next) {
-    try {
-        const { username, email, password, requestArtist = false } = req.body
-
-        if (!username || !email || !password) {
-            return res.status(400).json({ message: 'username, email, and password are required' })
-        }
-
-        const isUserAlreadyExist = await userModel.findOne({
-            $or: [{ username }, { email }]
-        })
-        if (isUserAlreadyExist) {
-            return res.status(409).json({ message: 'User already exists' })
-        }
-
-        const hash = await bcrypt.hash(password, 10)
-        const user = await userModel.create({
-            username,
-            email,
-            password: hash,
-            role: 'user',
-            artistStatus: requestArtist === true ? 'pending' : 'none'
-        })
-
-        await issueSessionCookies(res, user)
-
-        return res.status(201).json({
-            message: 'User created successfully',
-            user: serializeUser(user)
-        })
-    } catch (err) {
-        return next(err)
+async function loginUser(req, res) {
+    const username = text(req.body.username)
+    const email = text(req.body.email)
+    const { password } = req.body
+    if (typeof password !== 'string' || !password || (!username && !email) || (username && email)) {
+        return res.status(400).json({ message: 'Enter your username or email and password.' })
     }
+
+    const account = await userModel.findOne(username ? { username } : { email }).select('+password')
+    if (!account || !await bcrypt.compare(password, account.password)) {
+        return res.status(401).json({ message: 'Invalid Credentials' })
+    }
+
+    // A concurrent password reset must invalidate this login too.
+    const user = await issueSession(res, { _id: account._id, password: account.password })
+    if (!user) return res.status(401).json({ message: 'Invalid Credentials' })
+    return res.json({ message: 'Login successful', user: serializeUser(user) })
 }
 
-async function loginUser(req, res, next) {
-    try {
-        const { username, email, password } = req.body
-
-        if (!password || (!username && !email)) {
-            return res.status(400).json({ message: 'username or email, and password are required' })
-        }
-
-        const user = await userModel
-            .findOne({
-                $or: [
-                    ...(username ? [{ username }] : []),
-                    ...(email ? [{ email }] : [])
-                ]
-            })
-            .select('+password')
-
-        if (!user) {
-            return res.status(401).json({ message: 'Invalid Credentials' })
-        }
-
-        const isPasswordValid = await bcrypt.compare(password, user.password)
-        if (!isPasswordValid) {
-            return res.status(401).json({ message: 'Invalid Credentials' })
-        }
-
-        await issueSessionCookies(res, user)
-
-        return res.status(200).json({
-            message: 'Login successful',
-            user: serializeUser(user)
-        })
-    } catch (err) {
-        return next(err)
-    }
+async function refreshSession(req, res) {
+    const token = req.cookies.refreshToken
+    if (!validToken(token)) return res.status(401).json({ message: 'Refresh token required' })
+    const user = await issueSession(res, {
+        refreshTokenHash: hashToken(token),
+        refreshTokenExpiresAt: { $gt: new Date() },
+        sessionId: { $ne: null }
+    })
+    if (!user) return res.status(401).json({ message: 'Invalid or expired refresh token' })
+    return res.json({ message: 'Session refreshed', user: serializeUser(user) })
 }
 
-async function refreshSession(req, res, next) {
-    try {
-        const refreshToken = req.cookies.refreshToken
-        if (!refreshToken) {
-            return res.status(401).json({ message: 'Refresh token required' })
-        }
-
-        const tokenHash = hashToken(refreshToken)
-        const user = await userModel
-            .findOne({
-                refreshTokenHash: tokenHash,
-                refreshTokenExpiresAt: { $gt: new Date() }
-            })
-            .select('+refreshTokenHash +refreshTokenExpiresAt')
-
-        if (!user) {
-            res.clearCookie('token', BASE_COOKIE_OPTIONS)
-            res.clearCookie('refreshToken', BASE_COOKIE_OPTIONS)
-            return res.status(401).json({ message: 'Invalid or expired refresh token' })
-        }
-
-        await issueSessionCookies(res, user)
-
-        return res.status(200).json({
-            message: 'Session refreshed',
-            user: serializeUser(user)
-        })
-    } catch (err) {
-        return next(err)
-    }
+async function logOutUser(req, res) {
+    const refresh = req.cookies.refreshToken
+    const access = readAccessToken(req.cookies.token)
+    const sessions = []
+    if (validToken(refresh)) sessions.push({ refreshTokenHash: hashToken(refresh) })
+    if (access) sessions.push({ _id: access.id, sessionId: access.sid })
+    if (sessions.length) await userModel.updateOne({ $or: sessions }, { $set: revokedSession })
+    clearCookies(res)
+    return res.json({ message: 'Log out successful' })
 }
 
-async function logOutUser(req, res, next) {
-    try {
-        const refreshToken = req.cookies.refreshToken
-        if (refreshToken) {
-            const tokenHash = hashToken(refreshToken)
-            await userModel.updateOne(
-                { refreshTokenHash: tokenHash },
-                { $set: { refreshTokenHash: null, refreshTokenExpiresAt: null } }
-            )
-        }
-
-        res.clearCookie('token', BASE_COOKIE_OPTIONS)
-        res.clearCookie('refreshToken', BASE_COOKIE_OPTIONS)
-        return res.status(200).json({ message: 'Log out successful' })
-    } catch (err) {
-        return next(err)
-    }
+function getMe(req, res) {
+    return res.json({ message: 'Profile fetched', user: serializeUser(req.user) })
 }
 
-async function getMe(req, res, next) {
-    try {
-        const user = await userModel.findById(req.user.id)
-        if (!user) {
-            return res.status(404).json({ message: 'User not found' })
-        }
-
-        return res.status(200).json({
-            message: 'Profile fetched',
-            user: serializeUser(user)
-        })
-    } catch (err) {
-        return next(err)
-    }
+function currentSession(req) {
+    return { _id: req.user.id, sessionId: req.sessionId }
 }
 
-async function updateMe(req, res, next) {
-    try {
-        const user = await userModel.findById(req.user.id)
-        if (!user) {
-            return res.status(404).json({ message: 'User not found' })
-        }
-
-        if (req.body.username !== undefined) {
-            const username = typeof req.body.username === 'string' ? req.body.username.trim() : ''
-            if (!username) {
-                return res.status(400).json({ message: 'username cannot be empty' })
-            }
-            const taken = await userModel.findOne({ username, _id: { $ne: user._id } })
-            if (taken) {
-                return res.status(409).json({ message: 'Username already taken' })
-            }
-            user.username = username
-        }
-
-        if (req.body.email !== undefined) {
-            const email = typeof req.body.email === 'string' ? req.body.email.trim() : ''
-            if (!email) {
-                return res.status(400).json({ message: 'email cannot be empty' })
-            }
-            const taken = await userModel.findOne({ email, _id: { $ne: user._id } })
-            if (taken) {
-                return res.status(409).json({ message: 'Email already taken' })
-            }
-            user.email = email
-        }
-
-        await user.save()
-
-        return res.status(200).json({
-            message: 'Profile updated successfully',
-            user: serializeUser(user)
-        })
-    } catch (err) {
-        return next(err)
-    }
+async function confirmPassword(req) {
+    const { currentPassword } = req.body
+    if (typeof currentPassword !== 'string' || !currentPassword) return false
+    const user = await userModel.findOne(currentSession(req)).select('+password')
+    return user && bcrypt.compare(currentPassword, user.password)
 }
 
-async function changePassword(req, res, next) {
-    try {
-        const { currentPassword, newPassword } = req.body
-        if (!currentPassword || !newPassword) {
-            return res.status(400).json({ message: 'currentPassword and newPassword are required' })
+async function updateMe(req, res) {
+    const changes = {}
+    if (req.body.username !== undefined) {
+        const username = text(req.body.username)
+        if (!username || username.length > 64) {
+            return res.status(400).json({ message: 'Enter a username of up to 64 characters.' })
         }
-
-        const user = await userModel.findById(req.user.id).select('+password')
-        if (!user) {
-            return res.status(404).json({ message: 'User not found' })
-        }
-
-        const isValid = await bcrypt.compare(currentPassword, user.password)
-        if (!isValid) {
-            return res.status(401).json({ message: 'Current password is incorrect' })
-        }
-
-        user.password = await bcrypt.hash(newPassword, 10)
-        await issueSessionCookies(res, user)
-
-        return res.status(200).json({ message: 'Password updated successfully' })
-    } catch (err) {
-        return next(err)
+        changes.username = username
     }
+    if (req.body.email !== undefined && text(req.body.email) !== req.user.email) {
+        const email = text(req.body.email)
+        if (!validEmail(email)) return res.status(400).json({ message: 'Enter a valid email.' })
+        if (!await confirmPassword(req)) {
+            return res.status(401).json({ message: 'Confirm your current password to change email.' })
+        }
+        changes.email = email
+        Object.assign(changes, clearReset)
+    }
+
+    const user = await userModel.findOneAndUpdate(currentSession(req), { $set: changes },
+        { returnDocument: 'after' })
+    if (!user) return res.status(401).json({ message: 'Unauthorized' })
+    return res.json({ message: 'Profile updated successfully', user: serializeUser(user) })
 }
 
-async function requestArtistRole(req, res, next) {
-    try {
-        const user = await userModel.findById(req.user.id)
-        if (!user) {
-            return res.status(404).json({ message: 'User not found' })
-        }
-
-        if (user.role === 'artist' || user.role === 'admin') {
-            return res.status(400).json({ message: 'User already has elevated privileges' })
-        }
-        if (user.artistStatus === 'pending') {
-            return res.status(409).json({ message: 'Artist request is already pending' })
-        }
-
-        user.artistStatus = 'pending'
-        await user.save()
-
-        return res.status(200).json({
-            message: 'Artist role requested',
-            user: serializeUser(user)
-        })
-    } catch (err) {
-        return next(err)
+async function changePassword(req, res) {
+    const { newPassword } = req.body
+    if (!validNewPassword(newPassword)) return res.status(400).json({ message: passwordRule })
+    if (!await confirmPassword(req)) {
+        return res.status(401).json({ message: 'Current password is incorrect' })
     }
+    const user = await issueSession(res, currentSession(req), {
+        password: await bcrypt.hash(newPassword, 10),
+        ...clearReset
+    })
+    if (!user) return res.status(401).json({ message: 'Unauthorized' })
+    return res.json({ message: 'Password updated successfully' })
 }
 
-async function forgotPassword(req, res, next) {
-    try {
-        const email = typeof req.body.email === 'string' ? req.body.email.trim() : ''
-        if (!email) {
-            return res.status(400).json({ message: 'email is required' })
-        }
-
-        const user = await userModel.findOne({ email })
-        const response = {
-            message: 'If an account with that email exists, a password reset token has been generated.'
-        }
-
-        if (user) {
-            const resetToken = generateOpaqueToken()
-            user.passwordResetTokenHash = hashToken(resetToken)
-            user.passwordResetExpiresAt = new Date(Date.now() + RESET_TOKEN_MAX_AGE)
-            await user.save()
-
-            if (process.env.NODE_ENV !== 'production') {
-                response.resetToken = resetToken
-            }
-        }
-
-        return res.status(200).json(response)
-    } catch (err) {
-        return next(err)
+async function requestArtistRole(req, res) {
+    if (req.user.role !== 'user') {
+        return res.status(400).json({ message: 'User already has elevated privileges' })
     }
+    const user = await userModel.findOneAndUpdate(
+        { ...currentSession(req), role: 'user', artistStatus: { $ne: 'pending' } },
+        { $set: { artistStatus: 'pending' } }, { returnDocument: 'after' }
+    )
+    if (!user) return res.status(409).json({ message: 'Artist request is already pending' })
+    return res.json({ message: 'Artist role requested', user: serializeUser(user) })
 }
 
-async function resetPassword(req, res, next) {
-    try {
-        const { token, newPassword } = req.body
-        if (!token || !newPassword) {
-            return res.status(400).json({ message: 'token and newPassword are required' })
-        }
+function forgotPassword(req, res) {
+    // Only the server operator can issue a code, after verifying the account owner.
+    return res.json({ message: 'Contact the server administrator for a single-use reset token.' })
+}
 
-        const tokenHash = hashToken(token)
-        const user = await userModel
-            .findOne({
-                passwordResetTokenHash: tokenHash,
-                passwordResetExpiresAt: { $gt: new Date() }
-            })
-            .select('+passwordResetTokenHash +passwordResetExpiresAt')
+async function resetPassword(req, res) {
+    const { token, newPassword } = req.body
+    if (!validNewPassword(newPassword)) return res.status(400).json({ message: passwordRule })
+    const invalid = { message: 'Invalid or expired reset token' }
+    if (!validToken(token)) return res.status(400).json(invalid)
 
-        if (!user) {
-            return res.status(400).json({ message: 'Invalid or expired reset token' })
-        }
-
-        user.password = await bcrypt.hash(newPassword, 10)
-        user.passwordResetTokenHash = null
-        user.passwordResetExpiresAt = null
-        user.refreshTokenHash = null
-        user.refreshTokenExpiresAt = null
-        await user.save()
-
-        res.clearCookie('token', BASE_COOKIE_OPTIONS)
-        res.clearCookie('refreshToken', BASE_COOKIE_OPTIONS)
-
-        return res.status(200).json({ message: 'Password reset successful' })
-    } catch (err) {
-        return next(err)
-    }
+    const password = await bcrypt.hash(newPassword, 10)
+    const result = await userModel.updateOne({
+        passwordResetTokenHash: hashResetToken(token),
+        passwordResetExpiresAt: { $gt: new Date() }
+    }, { $set: { password, ...clearReset, ...revokedSession } })
+    if (!result.matchedCount) return res.status(400).json(invalid)
+    clearCookies(res)
+    return res.json({ message: 'Password reset successful' })
 }
 
 module.exports = {

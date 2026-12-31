@@ -5,8 +5,8 @@ async function discardFile(id) {
     if (!id) return
     try {
         await storage.deleteFile(id)
-    } catch (error) {
-        console.error('ImageKit cleanup failed', id, error.message)
+    } catch {
+        console.error('ImageKit cleanup failed')
     }
 }
 

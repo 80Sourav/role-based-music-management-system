@@ -1,6 +1,14 @@
 node_modules/
+dist/
+coverage/
+*.log
+
+# Secrets and private files at any level
 .env
 .env.*
 !.env.example
-*.log
-dist/
+*.pem
+*.key
+*.p12
+*.pfx
+backend/uploads/

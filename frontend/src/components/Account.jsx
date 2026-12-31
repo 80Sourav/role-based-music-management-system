@@ -7,7 +7,6 @@ export default function Account({ setUser }) {
   const [mode, setMode] = useState('Sign in')
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
-  const [token, setToken] = useState('')
 
   function switchTo(next) {
     setNote('')
@@ -30,12 +29,6 @@ export default function Account({ setUser }) {
         fields.requestArtist = !!fields.requestArtist
         const result = await api.post('/auth/register', fields)
         setUser(result.data.user)
-      } else if (mode === 'Request reset') {
-        const result = await api.post('/auth/forgot-password', fields)
-        setToken(result.data.resetToken || '')
-        setNote(result.data.resetToken ? 'Development reset token filled in.' :
-          'Use the token from the server administrator to continue.')
-        setMode('Reset password')
       } else {
         await api.post('/auth/reset-password', fields)
         setMode('Sign in')
@@ -53,13 +46,17 @@ export default function Account({ setUser }) {
     <h1>{mode}</h1>
     <form key={mode} onSubmit={submit}>
       {mode === 'Sign in' && <label>Email or username<input required name="login" autoComplete="username" /></label>}
-      {mode === 'Register' && <label>Username<input required name="username" autoComplete="username" pattern=".*\S.*" /></label>}
-      {['Register', 'Request reset'].includes(mode) &&
-        <label>Email<input required type="email" name="email" autoComplete="email" /></label>}
-      {mode === 'Reset password' && <label>Reset token<input required name="token" defaultValue={token} /></label>}
-      {mode !== 'Request reset' && <label>{mode === 'Reset password' ? 'New password' : 'Password'}
+      {mode === 'Register' && <label>Username<input required name="username" maxLength={64} autoComplete="username" pattern=".*\S.*" /></label>}
+      {mode === 'Register' &&
+        <label>Email<input required type="email" name="email" maxLength={254} autoComplete="email" /></label>}
+      {mode === 'Reset password' && <>
+        <p>Ask the server administrator for a single-use token. It expires in 15 minutes.</p>
+        <label>Reset token<input required name="token" autoComplete="off" /></label>
+      </>}
+      <label>{mode === 'Reset password' ? 'New password' : 'Password'}
         <input required type="password" name={mode === 'Reset password' ? 'newPassword' : 'password'}
-          autoComplete={mode === 'Sign in' ? 'current-password' : 'new-password'} /></label>}
+          minLength={mode === 'Sign in' ? undefined : 8}
+          autoComplete={mode === 'Sign in' ? 'current-password' : 'new-password'} /></label>
       {mode === 'Register' && <label className="check"><input type="checkbox" name="requestArtist" />
         Request artist access</label>}
       {note && <p role="status">{note}</p>}
@@ -67,7 +64,7 @@ export default function Account({ setUser }) {
     </form>
     {mode === 'Sign in' ? <div className="tools">
       <button onClick={() => switchTo('Register')}>Create account</button>
-      <button onClick={() => switchTo('Request reset')}>Forgot password?</button>
+      <button onClick={() => switchTo('Reset password')}>Forgot password?</button>
     </div> : <button onClick={() => switchTo('Sign in')}>Back to sign in</button>}
     <Contact />
   </main>

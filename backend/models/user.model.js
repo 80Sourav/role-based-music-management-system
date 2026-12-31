@@ -26,6 +26,11 @@ const userSchema = new mongoose.Schema({
         enum: ['none', 'pending', 'approved', 'rejected'],
         default: 'none'
     },
+    sessionId: {
+        type: String,
+        default: null,
+        select: false
+    },
     refreshTokenHash: {
         type: String,
         default: null,

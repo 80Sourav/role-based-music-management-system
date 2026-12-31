@@ -2,10 +2,10 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
 // Keep the browser on one origin so Express can set its login cookies.
-const proxy = { '/api': 'http://localhost:3000' }
+const proxy = { '/api': 'http://127.0.0.1:3000' }
 
 export default defineConfig({
   plugins: [react()],
-  server: { proxy },
-  preview: { proxy },
+  server: { proxy, strictPort: true },
+  preview: { proxy, strictPort: true },
 })

@@ -135,6 +135,7 @@ export default function Editor({ dialog, music }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [progress, setProgress] = useState(0)
+  const [email, setEmail] = useState(user.email)
   const deleting = type.startsWith('Delete')
   const adding = type.startsWith('Add to')
   const removing = type.startsWith('Remove')
@@ -246,8 +247,11 @@ export default function Editor({ dialog, music }) {
     <form onSubmit={submit}>
       {type === 'Account' && <>
         <p>{user.role === 'user' ? 'Listener' : user.role} account</p>
-        <label>Username<input name="username" required defaultValue={user.username} /></label>
-        <label>Email<input type="email" name="email" required defaultValue={user.email} /></label>
+        <label>Username<input name="username" required maxLength={64} defaultValue={user.username} /></label>
+        <label>Email<input type="email" name="email" required maxLength={254} value={email}
+          onChange={event => setEmail(event.target.value)} /></label>
+        {email.trim() !== user.email && <label>Confirm current password to change email
+          <input type="password" name="currentPassword" required autoComplete="current-password" /></label>}
         {user.role === 'user' && (user.artistStatus === 'pending' ? <p>Artist request pending</p> :
           <button type="button" disabled={busy} onClick={() => accountAction('request-artist')}>Request artist access</button>)}
         <div className="tools">
@@ -258,7 +262,7 @@ export default function Editor({ dialog, music }) {
       </>}
       {type === 'Change password' && <>
         <label>Current password<input type="password" required name="currentPassword" autoComplete="current-password" /></label>
-        <label>New password<input type="password" required name="newPassword" autoComplete="new-password" /></label>
+        <label>New password<input type="password" required name="newPassword" minLength={8} autoComplete="new-password" /></label>
       </>}
       {type === 'Filter by genre' && <label>Genre<input name="genre" defaultValue={music.genre} placeholder="All genres" /></label>}
       {type === 'Track details' && <>

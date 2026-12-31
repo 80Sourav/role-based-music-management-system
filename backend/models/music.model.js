@@ -8,6 +8,7 @@ const musicSchema = new mongoose.Schema(
         },
         fileId: {
             type: String,
+            select: false,
             default: null
         },
         title: {
@@ -56,7 +57,16 @@ const musicSchema = new mongoose.Schema(
             required: true
         }
     },
-    { timestamps: true }
+    {
+        timestamps: true,
+        // Newly saved and explicitly selected file IDs must also stay server-side.
+        toJSON: {
+            transform(doc, value) {
+                delete value.fileId
+                delete value.coverFileId
+            }
+        }
+    }
 )
 
 const musicModel = mongoose.model('music', musicSchema)

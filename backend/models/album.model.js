@@ -33,7 +33,15 @@ const albumSchema = new mongoose.Schema(
             }
         ]
     },
-    { timestamps: true }
+    {
+        timestamps: true,
+        // Newly saved and explicitly selected file IDs must also stay server-side.
+        toJSON: {
+            transform(doc, value) {
+                delete value.coverFileId
+            }
+        }
+    }
 )
 
 const albumModel = mongoose.model('album', albumSchema)

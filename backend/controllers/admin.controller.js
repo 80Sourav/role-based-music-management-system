@@ -102,7 +102,7 @@ async function deleteTrackAsAdmin(req, res, next) {
             return res.status(400).json({ message: 'Invalid music ID' })
         }
 
-        const music = await musicModel.findById(id).select('+coverFileId')
+        const music = await musicModel.findById(id).select('+fileId +coverFileId')
         if (!music) {
             return res.status(404).json({ message: 'Music not found' })
         }

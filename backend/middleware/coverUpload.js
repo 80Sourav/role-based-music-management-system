@@ -1,5 +1,7 @@
 const multer = require('multer')
 const sharp = require('sharp')
+const { limitRequests } = require('./security')
+const limitUploads = limitRequests(20, 15 * 60 * 1000)
 const { extname } = require('node:path')
 
 const maxCover = 5 * 1024 * 1024
@@ -17,7 +19,7 @@ function receiveFiles(audioFormats) {
     const parse = multer({
         storage: multer.memoryStorage(),
         // Multer can signal the limit at equality. Allow the last byte.
-        limits: { files: fields.length, fields: 12, fileSize: (audioFormats ? maxMusic : maxCover) + 1 },
+        limits: { files: fields.length, fields: 12, fieldSize: 8192, parts: 15, fileSize: (audioFormats ? maxMusic : maxCover) + 1 },
         fileFilter(req, file, done) {
             const extension = extname(file.originalname).toLowerCase()
             if (file.fieldname === 'music') {
@@ -30,7 +32,7 @@ function receiveFiles(audioFormats) {
         }
     }).fields(fields)
 
-    return (req, res, next) => {
+    function processFiles(req, res, next) {
         parse(req, res, async error => {
             const cover = req.files?.cover?.[0]
             if (error?.code === 'LIMIT_FILE_SIZE' || cover?.size > maxCover) {
@@ -42,6 +44,15 @@ function receiveFiles(audioFormats) {
             }
             if (error) {
                 return res.status(400).json({ message: 'Invalid upload. Check the file fields and send each file once.' })
+            }
+            if (req.is('multipart/form-data') && Object.values(req.body).some(value => typeof value !== 'string')) {
+                return res.status(400).json({ message: 'Invalid form fields.' })
+            }
+            if (!cover && req.body?.coverImage) {
+                const url = typeof req.body.coverImage === 'string' && URL.parse(req.body.coverImage)
+                if (!url || !['https:', 'http:'].includes(url.protocol) || url.username || url.password) {
+                    return res.status(400).json({ message: 'Use an HTTP or HTTPS cover URL without credentials.' })
+                }
             }
             if (audioFormats) req.file = req.files?.music?.[0]
             if (!cover) return next()
@@ -60,6 +71,11 @@ function receiveFiles(audioFormats) {
             }
             next()
         })
+    }
+
+    return (req, res, next) => {
+        if (!req.is('multipart/form-data')) return processFiles(req, res, next)
+        limitUploads(req, res, () => processFiles(req, res, next))
     }
 }
 
