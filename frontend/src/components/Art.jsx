@@ -2,6 +2,10 @@ import { useState } from 'react'
 
 // Small, hand-drawn controls. Button labels also work with screen readers.
 const paths = {
+  queue: 'M3 5h18M3 11h11M3 17h7M16 13l6 4-6 4z',
+  moon: 'M20.8 14.2A9 9 0 0 1 9.8 3.2a9 9 0 1 0 11 11Z',
+  up: 'M6 15l6-6 6 6',
+  down: 'M6 9l6 6 6-6',
   play: 'M6 3.5 21 12 6 20.5Z',
   pause: 'M6 4h4v16H6z M14 4h4v16h-4z',
   previous: 'M4 4h2v16H4z M20 4 7 12l13 8z',

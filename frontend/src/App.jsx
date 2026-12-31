@@ -31,5 +31,5 @@ export default function App() {
   if (error) return <main className="welcome"><Brand /><h1>Can’t reach the music server</h1>
     <p>{error}</p><button className="action" onClick={loadUser}>Try again</button></main>
   if (!user) return <Account setUser={setUser} />
-  return <Library user={user} setUser={setUser} />
+  return <Library key={user.id} user={user} setUser={setUser} />
 }

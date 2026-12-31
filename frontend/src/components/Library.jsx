@@ -139,7 +139,14 @@ export default function Library({ user, setUser }) {
   }
 
   const tracks = page === 'Liked' ? likes : result.musics || []
-  const player = usePlayer(tracks, setNotice)
+  const player = usePlayer(tracks, setNotice, user.id)
+  function updateTrack(track) {
+    const replace = item => item._id === track._id ? track : item
+    player.update(track)
+    setLatest(old => old.map(replace))
+    setLikes(old => old.map(replace))
+  }
+
   function removeTrack(id) {
     player.remove(id)
     setLatest(old => old.filter(item => item._id !== id))
@@ -151,7 +158,7 @@ export default function Library({ user, setUser }) {
   const music = {
     user, setUser, page, go, open, setDialog, reload, setNotice, isArtist,
     sort, setSort, number, setNumber, search, genre, findTracks, filter, setFilter,
-    result, tracks, latest, likes, like, savingLike, following, follow, player, removeTrack,
+    result, tracks, latest, likes, like, savingLike, following, follow, player, removeTrack, updateTrack,
     home: page === 'Discover' && !search && !genre && number === 1,
   }
 
