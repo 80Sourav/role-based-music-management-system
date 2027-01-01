@@ -1,96 +1,56 @@
-# Role-Based Music Management System
+# Orbit · Role-Based Music Management System
 
-Orbit is a React music player backed by Express, MongoDB, and ImageKit. Listeners can browse tracks and build playlists, artists can publish music, and admins can review artist requests.
+Orbit is a full-stack music player built with React, Express and MongoDB. Listeners can follow artists, build playlists and pick up where they left off. Artists publish tracks and albums, while admins review artist requests and moderate uploads.
 
-## Features
+[Run locally](#run-locally) · [Player controls](#player-controls) · [Uploads](#uploads) · [API reference](#api-reference) · [Tests and build](#tests-and-build) · [Project structure](#project-structure)
 
-- Register, log in, and log out.
-- Hash passwords with bcrypt.
-- Authenticate requests using JWT cookies.
-- Search, play and like tracks, follow artists, and revisit listening history.
-- Manage the play queue, crossfade between tracks and set a sleep timer.
-- Restore the previous queue and position on the same browser.
-- Upload track and album artwork, or use an existing image URL.
-- Manage public and private playlists, artist uploads, and albums.
-- Review artist requests and moderate tracks as an admin.
-- Upload MP3 and WAV audio files to ImageKit.
-- Validate audio type and reject empty files or files larger than 10 MB.
-- Store music metadata in MongoDB and associate each track with its artist.
-- Fetch a list of available tracks with artist information.
+## Features by role
 
-## Player controls
-
-Open a song’s **⋯** menu to choose **Play next** or **Add to queue**. If the song is already upcoming, Orbit moves it to the requested position. Open the queue icon on the right of the player to reorder, play, remove or clear upcoming tracks. Clearing the queue leaves the current song playing.
-
-- **Crossfade** overlaps songs for up to 7 seconds by default. Set the slider from 0 (off) to 12 seconds. Orbit keeps the original speed, shortens fades for short songs and falls back to normal playback if the browser cannot mix audio.
-- **Resume** restores the queue and playback position paused. Press Play to continue. Orbit stores track IDs, position and the crossfade setting per account in this browser. Deleted tracks are skipped during restore.
-- **Sleep timer** pauses playback after 5, 10, 15, 30, 45 or 60 minutes. Choose **End of track** to stop before the next song, even with repeat enabled. Choose **Off** to cancel. Timers apply to the current session.
-
-## Tech Stack
-
-| Technology | Purpose |
+| Role | What you can do |
 | --- | --- |
-| React, Vite, and Axios | Browser UI and API calls |
-| Node.js and Express 5 | Backend runtime and API |
-| MongoDB and Mongoose | Data storage and models |
-| JSON Web Token | Authentication |
-| bcryptjs | Password hashing |
-| Multer | Multipart file handling and validation |
-| ImageKit | Audio and cover storage |
-| Sharp | Cover decoding, resizing and WebP conversion |
-| Node.js test runner | Upload and player tests |
+| Listener (`user`) | Search titles and descriptions, filter by genre, sort by popularity or date, like tracks, follow artists and browse their latest releases. Create public or private playlists and revisit up to 50 recently played tracks. |
+| Artist (`artist`) | Use all listener features, upload tracks, edit metadata and artwork, and organize your own tracks into albums. |
+| Admin (`admin`) | Use the listener and artist tools, filter user accounts, approve or reject artist requests and remove tracks from the catalog. |
 
-## Project Structure
+Every account can edit its username and email, change its password and sign out. New accounts start as listeners. Requesting artist access sends a request for admin review.
 
-| Path | Purpose |
-| --- | --- |
-| `frontend/src/` | Orbit's React components, audio player, styles, and Axios client |
-| `server.js` and `src/app.js` | Start Express and register API routes |
-| `src/Routes/` and `src/Controller/` | Handle API requests |
-| `src/Middleware/` | Check permissions and validate uploads |
-| `src/models/`, `src/db/` and `src/service/` | Manage MongoDB data and ImageKit files |
-| `test/` | Run upload validation tests |
+## Run locally
 
-## Getting Started
+Use Node.js 24, npm, a running MongoDB instance or Atlas cluster, and an ImageKit account for audio and artwork.
 
-Use Node.js 24 and npm to run the API and frontend in two terminals.
-
-### 1. Clone the repository
+### 1. Install the API dependencies
 
 ```bash
 git clone https://github.com/80Sourav/role-based-music-management-system.git
 cd role-based-music-management-system
-```
-
-### 2. Install backend dependencies
-
-```bash
 npm ci
 ```
 
-### 3. Configure environment variables
+### 2. Configure the server
 
-Create a `.env` file in the project root. Keep all three values on the server.
+Create `.env` in the repository root, next to `server.js`. Replace the placeholders with your own values. The MongoDB example uses a local database named `orbit`.
 
-```env
-MONGO_URI=your_mongodb_connection_string
-JWT_SECRET=your_long_random_secret
-IMAGEKIT_KEY=your_imagekit_private_key
+```dotenv
+MONGO_URI=mongodb://127.0.0.1:27017/orbit
+JWT_SECRET=replace_with_a_random_secret
+IMAGEKIT_KEY=replace_with_your_imagekit_private_key
 ```
 
-Keep your real credentials private. Do not commit the `.env` file.
+Keep these values on the server. The React app needs no credentials. To generate a random value for `JWT_SECRET`, run
 
-### 4. Run the server
+```bash
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+```
+
+### 3. Start the API and frontend
+
+In the first terminal, run the API from the repository root.
 
 ```bash
 node server.js
 ```
 
-The API runs at `http://localhost:3000`.
-
-### 5. Start Orbit
-
-Leave the API running. From the repository root in a second terminal, run
+In a second terminal, start from the repository root and run
 
 ```bash
 cd frontend
@@ -98,68 +58,165 @@ npm ci
 npm run dev
 ```
 
-Open the local URL shown by Vite. The dev server forwards `/api` to Express on port 3000. Register an account or sign in with your username or email.
+Open the URL printed by Vite. It forwards `/api` requests to Express at `http://localhost:3000`. Register an account or sign in with your username or email.
 
-An empty database starts with no tracks. Request artist access during registration or from the account menu. An existing admin can approve the request on the **Admin** page. Refresh the artist's page after approval, then use **Upload** to add an MP3 or WAV file.
+### 4. Add your first track
 
-To check the production build, run `npm run build` and `npm run preview` in `frontend/`. When hosting the built app, serve `frontend/dist/` over HTTPS and route `/api` to Express on the same origin.
+A new database has no music or admin accounts. If you already have an admin, skip the first step.
 
-## API Reference
+1. In your own local development database, register a dedicated account through Orbit. In MongoDB, find that account by email in the `users` collection, set its `role` to `admin`, then sign out and back in.
+2. Register a second account and select **Request artist access**, or request access from the account menu.
+3. As the admin, open **Admin** and approve the pending request.
+4. Sign back in as the artist. Choose **Upload track**, enter a title and select an MP3 or WAV file. Once uploaded, the track appears in **Discover**.
 
-All endpoints are relative to `http://localhost:3000`. The server sets HttpOnly access and refresh cookies. The Axios client sends both cookies and refreshes expired sessions.
+## Player controls
 
-### Authentication — `/api/auth`
+| Control | How it works |
+| --- | --- |
+| Queue | From a track’s **⋯** menu, choose **Play next** or **Add to queue**. An upcoming track moves to its new position. Open **Play queue** to reorder, jump to, remove or clear upcoming tracks. Clearing leaves the current song playing. |
+| Shuffle and repeat | Shuffle changes the order of upcoming tracks. Repeat loops the current track. |
+| Crossfade | The default overlap is 7 seconds. Choose 0–12 seconds in the queue, with 0 turning it off. Orbit shortens the overlap for short tracks and keeps playback at the original speed. |
+| Resume | Orbit saves the queue, position and crossfade setting per account in this browser. It skips deleted tracks and restores playback paused. Press **Play** to continue. |
+| Sleep timer | Choose 5, 10, 15, 30, 45 or 60 minutes, or **End of track** to stop before the next song even when repeat is on. Choose **Off** to cancel. The timer lasts for the current session. |
 
-| Method | Endpoint | Description |
+## Uploads
+
+Send files as `multipart/form-data`. A new track needs a `title` and one `music` file. Optional metadata includes `genre`, `description` and a non-negative `duration`.
+
+| Field | Accepted files | What the server checks or changes |
 | --- | --- | --- |
-| POST | `/register` | Register a user. Accepts `username`, `email`, and `password`. Set `requestArtist` to `true` to request artist access. |
-| POST | `/login` | Log in using `username` or `email`, and `password`. |
-| POST | `/logout` | Clear the authentication cookie. |
+| `music` | MP3 or WAV, up to 10 MiB | Checks file extension, MIME type and audio header. Rejects empty files. |
+| `cover` | JPEG, PNG or WebP, up to 5 MiB and 25 megapixels | Sharp converts the image to WebP and limits the longest edge to 1,200 pixels. |
 
-Example registration body:
+Tracks and albums accept an optional `cover` file on creation or edit. A file takes priority over a `coverImage` URL. Send an empty `coverImage` to remove the artwork. Edits without files can use JSON. ImageKit stores uploaded files and MongoDB stores their metadata.
 
-```json
-{
-  "username": "sourav",
-  "email": "sourav@example.com",
-  "password": "your-password"
-}
-```
+## API reference
 
-New accounts start with the `user` role. An approved artist request changes that role to `artist`.
+All 42 endpoints below use paths relative to `http://localhost:3000`. Send JSON unless uploading files. Replace `:id` and `:trackId` with MongoDB document IDs. Paginated lists accept `page` and `limit`, starting at page 1 with 10 results by default and a maximum of 50 per page.
 
-### Music — `/api/music`
+**Sessions.** The server hashes passwords with bcryptjs. It sets two HttpOnly cookies, a 15-minute JWT (`token`) and a 7-day refresh token (`refreshToken`). The Axios client can refresh the session and retry a request once. When testing the API directly, keep the cookies between requests.
 
-| Method | Endpoint | Access | Description |
+### Accounts and sessions
+
+| Method | Path | Access | Purpose and inputs |
 | --- | --- | --- | --- |
-| GET | `/` | Signed-in users | Fetch a page of tracks, including artist details. |
-| POST | `/queue` | Signed-in users | Look up up to 100 track IDs in `ids` to restore a queue. |
-| POST | `/upload` | Artist or admin | Upload a track and save its metadata. |
+| POST | `/api/auth/register` | Public | Create an account with `username`, `email` and `password`. Optionally set `requestArtist` to `true`. |
+| POST | `/api/auth/login` | Public | Sign in with `password` and either `username` or `email`. |
+| POST | `/api/auth/refresh` | Refresh cookie | Renew the session and rotate the refresh token. |
+| POST | `/api/auth/logout` | Public | Clear both cookies and invalidate the matching refresh token. |
+| GET | `/api/auth/me` | Signed in | Read your profile, role and artist request status. |
+| PATCH | `/api/auth/me` | Signed in | Update `username` or `email`. |
+| PATCH | `/api/auth/me/password` | Signed in | Send `currentPassword` and `newPassword`. |
+| POST | `/api/auth/request-artist` | Listener | Request artist access. |
+| POST | `/api/auth/forgot-password` | Public | Request a reset token using `email`. |
+| POST | `/api/auth/reset-password` | Reset token | Send `token` and `newPassword` within one hour. |
 
-For `POST /api/music/upload`, send both fields in a `multipart/form-data` request.
+> **Password recovery**
+>
+> Outside production, the API returns `resetToken` for a matching account and Orbit fills it into the reset form. With `NODE_ENV=production`, the API omits the token. Email delivery is not implemented, so production password recovery needs a separate delivery mechanism.
 
-- `title` — the track title.
-- `music` — one MP3 or WAV audio file (maximum 10 MB).
+### Tracks
 
-The upload middleware checks the file extension, MIME type, and audio header before accepting the file.
+Artist routes also accept admins. The owner checks still apply to edits and deletions. Admins can remove another artist’s track through the [admin route](#administration).
 
-### Cover images
+| Method | Path | Access | Purpose and inputs |
+| --- | --- | --- | --- |
+| GET | `/api/music` | Signed in | Search `title` and `description` with `search`, filter by `genre` and set `sort` to `newest` (default), `oldest` or `popular`. |
+| GET | `/api/music/:id` | Signed in | Read one track. |
+| GET | `/api/music/my-tracks` | Artist | List your uploads. |
+| POST | `/api/music/upload` | Artist | Upload a [track and optional artwork](#uploads). |
+| PATCH | `/api/music/:id` | Artist who owns the track | Edit metadata or replace artwork. |
+| DELETE | `/api/music/:id` | Artist who owns the track | Delete the track. |
+| POST | `/api/music/queue` | Signed in | Look up an array of up to 100 track IDs in `ids` for queue restoration. |
+| POST | `/api/music/:id/like` | Signed in | Like or unlike a track. |
+| POST | `/api/music/:id/play` | Signed in | Increment the play count and move the track to the top of your history. |
 
-Artists can include one optional `cover` file with a track or album. Use multipart form data on `POST /api/music/upload`, `PATCH /api/music/:id`, `POST /api/albums` or `PATCH /api/albums/:id`. The existing ownership checks apply. JSON edits and the `coverImage` URL field remain supported. An uploaded file takes precedence over a URL. Send an empty `coverImage` to remove artwork.
+### Artists and personal library
 
-Orbit accepts JPEG, PNG and WebP files up to 5 MiB and 25 megapixels. The server converts them to WebP with a maximum edge of 1200 pixels, then stores them using the existing ImageKit configuration.
+All routes in this section require sign-in.
 
-## Run Tests
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/api/artists/:id` | Get an artist and a page of their tracks. |
+| POST | `/api/artists/:id/follow` | Follow or unfollow an artist. |
+| GET | `/api/users/me/likes` | List liked tracks. |
+| GET | `/api/users/me/following` | List followed artists. |
+| GET | `/api/users/me/feed` | Browse tracks by artists you follow. |
+| GET | `/api/users/me/history` | Get up to 50 distinct recently played tracks, most recent first. |
 
-Run the backend tests from the repository root.
+### Playlists
+
+All signed-in users can create playlists and view public playlists. Only the owner can edit a playlist or view it when it is private.
+
+| Method | Path | Purpose and inputs |
+| --- | --- | --- |
+| GET | `/api/playlists` | List public playlists and your own private playlists. |
+| POST | `/api/playlists` | Supply `name` and optionally `description` and `isPublic` (defaults to `true`). |
+| GET | `/api/playlists/:id` | Get a playlist and its tracks. |
+| PATCH | `/api/playlists/:id` | Change the name, description or visibility. |
+| DELETE | `/api/playlists/:id` | Delete a playlist. |
+| POST | `/api/playlists/:id/tracks` | Add a track by sending `trackId`. |
+| DELETE | `/api/playlists/:id/tracks/:trackId` | Remove a track from the playlist. |
+
+### Albums
+
+All signed-in users can browse albums. Artists and admins can create albums, edit their own albums and add their own tracks.
+
+| Method | Path | Purpose and inputs |
+| --- | --- | --- |
+| GET | `/api/albums` | List albums, optionally filtered by `artist` ID. |
+| POST | `/api/albums` | Supply `title` and optionally `description`, `releaseDate` and artwork. |
+| GET | `/api/albums/:id` | Get an album and its tracks. |
+| PATCH | `/api/albums/:id` | Edit album metadata or artwork. |
+| DELETE | `/api/albums/:id` | Delete an album. |
+| POST | `/api/albums/:id/tracks` | Add one of your tracks by sending `trackId`. |
+| DELETE | `/api/albums/:id/tracks/:trackId` | Remove a track from the album. |
+
+### Administration
+
+These routes require the `admin` role.
+
+| Method | Path | Purpose and inputs |
+| --- | --- | --- |
+| GET | `/api/admin/users` | List users. Filter by `role` or `artistStatus` (`none`, `pending`, `approved` or `rejected`). |
+| PATCH | `/api/admin/users/:id/artist-approval` | Set `status` to `approved` or `rejected`. Approval promotes a listener to artist. |
+| DELETE | `/api/admin/tracks/:id` | Remove a track from the catalog regardless of ownership. |
+
+## Tests and build
+
+Run the Node.js test suite from the repository root.
 
 ```bash
 npm test
 ```
 
-Tests cover audio and image validation, storage cleanup, queue edits, shuffle, crossfade, sleep timers and session restoration. They run without a live database or ImageKit account.
+The tests cover audio and image validation, file cleanup, queue edits, shuffle, crossfade, repeat, sleep timers and session restoration. They run without a live database or ImageKit account.
+
+To check the production frontend locally, leave Express running and use a second terminal from the repository root.
+
+```bash
+cd frontend
+npm run build
+npm run preview
+```
+
+For deployment, serve `frontend/dist/` over HTTPS and forward `/api` to Express on the same origin. Set `NODE_ENV=production` on the server to enable secure cookies and keep reset tokens out of API responses.
+
+## Project structure
+
+| Path | Responsibility |
+| --- | --- |
+| `frontend/src/components/` | React 19 views, account forms, music library, queue and player controls |
+| `frontend/src/player/` | Audio mixing, playback logic and browser session restoration |
+| `frontend/src/api.js` | Axios client and session refresh |
+| `frontend/vite.config.js` | Vite development and preview proxies |
+| `server.js` and `src/app.js` | Load configuration, connect to MongoDB and mount Express 5 routes |
+| `src/Routes/` and `src/Controller/` | HTTP endpoints and request handlers |
+| `src/Middleware/` | JWT role checks, Multer uploads and Sharp image processing |
+| `src/models/` and `src/db/` | Mongoose schemas and database connection |
+| `src/service/` | ImageKit storage and cover replacement |
+| `test/` | Node.js tests for uploads and playback |
 
 ## Author
 
-**Sourav Sahu**  
-[GitHub: @80Sourav](https://github.com/80Sourav)
+[Sourav Sahu (@80Sourav)](https://github.com/80Sourav)
