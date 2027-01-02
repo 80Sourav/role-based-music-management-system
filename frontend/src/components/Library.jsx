@@ -23,13 +23,19 @@ export default function Library({ user, setUser }) {
   const [dialog, setDialog] = useState(null)
   const [savingLike, setSavingLike] = useState(false)
   const [revision, setRevision] = useState(0)
+  const [discoveryRevision, setDiscoveryRevision] = useState(0)
   const [latest, setLatest] = useState([])
   const isArtist = user.role === 'artist' || user.role === 'admin'
 
-  function reload() { setRevision(old => old + 1) }
+  function refreshPicks() { setDiscoveryRevision(old => old + 1) }
+  function reload() {
+    setRevision(old => old + 1)
+    refreshPicks()
+  }
   function open(type, item) { setDialog({ type, item }) }
 
   function go(next, item = null) {
+    if (next === 'Discover') refreshPicks()
     setPage(next)
     setDetail(item)
     setNumber(1)
@@ -121,6 +127,7 @@ export default function Library({ user, setUser }) {
     try {
       const { data } = await api.post('/music/' + track._id + '/like')
       setLikes(old => data.liked ? [...old, track] : old.filter(item => item._id !== track._id))
+      refreshPicks()
     } catch (error) {
       setNotice(message(error))
     } finally {
@@ -159,6 +166,7 @@ export default function Library({ user, setUser }) {
     user, setUser, page, go, open, setDialog, reload, setNotice, isArtist,
     sort, setSort, number, setNumber, search, genre, findTracks, filter, setFilter,
     result, tracks, latest, likes, like, savingLike, following, follow, player, removeTrack, updateTrack,
+    discoveryRevision,
     home: page === 'Discover' && !search && !genre && number === 1,
   }
 

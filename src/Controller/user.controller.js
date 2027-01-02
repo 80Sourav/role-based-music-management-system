@@ -1,6 +1,7 @@
 const mongoose = require('mongoose')
 const userModel = require('../models/user.model')
 const musicModel = require('../models/music.model')
+const { recommendTracks } = require('../service/recommendations')
 
 const MAX_RECENT_HISTORY = 50
 
@@ -146,6 +147,21 @@ async function getFollowing(req, res, next) {
     }
 }
 
+async function getRecommendations(req, res, next) {
+    try {
+        const user = await userModel.findById(req.user.id).select('likedTracks recentlyPlayed.track').lean()
+        if (!user) {
+            return res.status(404).json({ message: 'User not found' })
+        }
+
+        const musics = await recommendTracks(user)
+        res.set('Cache-Control', 'private, no-store')
+        return res.status(200).json({ musics })
+    } catch (err) {
+        return next(err)
+    }
+}
+
 async function getFollowingFeed(req, res, next) {
     try {
         const user = await userModel.findById(req.user.id).select('following')
@@ -250,6 +266,7 @@ module.exports = {
     toggleFollowArtist,
     getFollowing,
     getFollowingFeed,
+    getRecommendations,
     recordPlay,
     getPlayHistory
 }
