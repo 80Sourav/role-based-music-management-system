@@ -16,6 +16,10 @@ nav button { font-weight: 620; font-size: 14px; }
 .gallery { margin-bottom: 36px; }
 .gallery .sectionHead { margin-bottom: 21px; }
 .gallery .tools { gap: 9px; }
+.galleryChoice { display: flex; gap: 24px; font-size: 28px; }
+.galleryChoice button { min-height: 36px; font: inherit; letter-spacing: inherit; color: var(--muted); }
+.galleryChoice button[aria-pressed=true] { color: var(--accent); }
+.galleryNote { margin: -14px 0 20px; font-size: 14px; }
 .artwork { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: clamp(14px,1.7vw,30px); }
 .tile { min-width: 0; display: block; }
 .tile .info { margin-top: 11px; }
@@ -63,6 +67,8 @@ nav button { font-weight: 620; font-size: 14px; }
   .content { padding-top: 23px; }
   .gallery { margin-bottom: 24px; }
   .gallery .sectionHead { margin-bottom: 14px; }
+  .galleryChoice { gap: 12px; font-size: clamp(17px, 5.3vw, 23px); }
+  .galleryNote { margin: -8px 0 14px; font-size: 13px; }
   .artwork { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .tile:nth-child(n+3) { display: none; }
   .tile .info { margin-top: 7px; }

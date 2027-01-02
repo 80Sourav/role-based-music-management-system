@@ -14,6 +14,14 @@ Orbit is a full-stack music player built with React, Express and MongoDB. Listen
 
 Every account can edit its username and email, change its password and sign out. New accounts start as listeners. Requesting artist access sends a request for admin review.
 
+## Personalized Discover page
+
+Open **Discover** and choose **For you** to hear up to 10 suggestions. Select a track to play it and queue the rest of the list. Switch to **New releases** to browse the latest uploads. If there are no matches yet or recommendations are unavailable, Discover shows New releases.
+
+Orbit looks at artists and genres from your last 50 likes and up to 50 recently played tracks. Likes count more than plays, and the 10 most recent plays get extra weight. Orbit skips all liked tracks and tracks in your recent history, then alternates artists when possible.
+
+Liking or unliking a song updates your picks. Select **Discover** again to include new plays without interrupting your current queue.
+
 ## Run locally
 
 Use Node.js 24, npm, a running MongoDB instance or Atlas cluster, and an ImageKit account for audio and artwork.
@@ -92,7 +100,7 @@ Tracks and albums accept an optional `cover` file on creation or edit. A file ta
 
 ## API reference
 
-All 42 endpoints below use paths relative to `http://localhost:3000`. Send JSON unless uploading files. Replace `:id` and `:trackId` with MongoDB document IDs. Paginated lists accept `page` and `limit`, starting at page 1 with 10 results by default and a maximum of 50 per page.
+All 43 endpoints below use paths relative to `http://localhost:3000`. Send JSON unless uploading files. Replace `:id` and `:trackId` with MongoDB document IDs. Paginated lists accept `page` and `limit`, starting at page 1 with 10 results by default and a maximum of 50 per page.
 
 **Sessions.** The server hashes passwords with bcryptjs. It sets two HttpOnly cookies, a 15-minute JWT (`token`) and a 7-day refresh token (`refreshToken`). The Axios client can refresh the session and retry a request once. When testing the API directly, keep the cookies between requests.
 
@@ -142,6 +150,7 @@ All routes in this section require sign-in.
 | GET | `/api/users/me/likes` | List liked tracks. |
 | GET | `/api/users/me/following` | List followed artists. |
 | GET | `/api/users/me/feed` | Browse tracks by artists you follow. |
+| GET | `/api/users/me/recommendations` | Get up to 10 personalized tracks in `musics`. Returns an empty array when there are no matches. |
 | GET | `/api/users/me/history` | Get up to 50 distinct recently played tracks, most recent first. |
 
 ### Playlists
@@ -190,7 +199,7 @@ Run the Node.js test suite from the repository root.
 npm test
 ```
 
-The tests cover audio and image validation, file cleanup, queue edits, shuffle, crossfade, repeat, sleep timers and session restoration. They run without a live database or ImageKit account.
+The tests cover recommendation ranking and exclusions, audio and image validation, file cleanup, queue edits, shuffle, crossfade, repeat, sleep timers and session restoration. They run without a live database or ImageKit account.
 
 To check the production frontend locally, leave Express running and use a second terminal from the repository root.
 
@@ -214,8 +223,8 @@ For deployment, serve `frontend/dist/` over HTTPS and forward `/api` to Express 
 | `src/Routes/` and `src/Controller/` | HTTP endpoints and request handlers |
 | `src/Middleware/` | JWT role checks, Multer uploads and Sharp image processing |
 | `src/models/` and `src/db/` | Mongoose schemas and database connection |
-| `src/service/` | ImageKit storage and cover replacement |
-| `test/` | Node.js tests for uploads and playback |
+| `src/service/` | Track recommendations, ImageKit storage and cover replacement |
+| `test/` | Node.js tests for recommendations, uploads and playback |
 
 ## Author
 
